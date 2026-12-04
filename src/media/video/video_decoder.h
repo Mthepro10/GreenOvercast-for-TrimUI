@@ -29,6 +29,7 @@ typedef enum {
 typedef enum {
     GO_VIDEO_PLATFORM_ROCKCHIP,
     GO_VIDEO_PLATFORM_ALLWINNER,
+    GO_VIDEO_PLATFORM_ALLWINNER_A133,
     GO_VIDEO_PLATFORM_OTHER_ARM,
     GO_VIDEO_PLATFORM_NON_ARM,
 } GoVideoPlatform;
@@ -117,6 +118,8 @@ void go_video_decoder_selection_destroy(GoVideoDecoderSelection* selection);
 GoVideoDecoder* go_video_decoder_ffmpeg_create(char* error, size_t error_capacity);
 GoVideoDecoder* go_video_decoder_cedar_create(int max_width, int max_height, char* error,
                                               size_t error_capacity);
+GoVideoDecoder* go_video_decoder_cedar_a133_create(int max_width, int max_height, char* error,
+                                                   size_t error_capacity);
 GoVideoDecoder* go_video_decoder_mpp_create(int max_width, int max_height, char* error,
                                             size_t error_capacity);
 GoVideoDecoder* go_video_decoder_v4l2_request_create(int max_width, int max_height, char* error,

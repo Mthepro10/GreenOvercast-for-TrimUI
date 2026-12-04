@@ -1,13 +1,13 @@
 const std = @import("std");
 
-// glibc 2.38 is the oldest userspace supported by the packaged release.
+// glibc 2.33 is the oldest userspace supported by the packaged release.
 const aarch64_linux_query: std.Target.Query = .{
     .cpu_arch = .aarch64,
     // Keep baseline ARM64 atomics independent of firmware runtime helpers.
     .cpu_features_sub = std.Target.aarch64.featureSet(&.{.outline_atomics}),
     .os_tag = .linux,
     .abi = .gnu,
-    .glibc_version = .{ .major = 2, .minor = 38, .patch = 0 },
+    .glibc_version = .{ .major = 2, .minor = 33, .patch = 0 },
 };
 
 const c_test_flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" };
@@ -84,6 +84,7 @@ const release_zig_roots = [_]struct {
 
 const release_c_sources = [_][]const u8{
     "src/media/video/video_decoder_ffmpeg.c",
+    "src/media/video/video_decoder_cedar_a133.c",
     "src/media/video/video_decoder_v4l2_request.c",
     "src/auth/token_store_adapter.c",
     "src/net/http_client.c",
@@ -267,6 +268,8 @@ fn addReleaseArtifacts(
         .name = "webrtc_stream",
         .root_module = main_module,
     });
+    // Export SemTimedWait so the vendor CedarX parser resolves to this interposer.
+    executable.rdynamic = true;
     executable.step.dependOn(&native_dependencies.step);
     const install_executable = b.addInstallArtifact(executable, .{});
 

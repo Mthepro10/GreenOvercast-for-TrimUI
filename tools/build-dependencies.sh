@@ -52,8 +52,8 @@ write_wrapper() {
   driver=$2
   {
     printf '%s\n' '#!/bin/sh'
-    printf 'exec "%s" %s -target aarch64-linux-gnu.2.38 -ffile-prefix-map="%s"=. "$@" -mno-outline-atomics --config="%s"\n' \
-      "$ZIG" "$driver" "$ROOT" "$CLANG_CONFIG"
+    printf 'exec "%s" %s -target aarch64-linux-gnu.2.33 -ffile-prefix-map="%s"=. "$@" -mno-outline-atomics\n' \
+      "$ZIG" "$driver" "$ROOT"
   } >"$wrapper"
   chmod +x "$wrapper"
 }
@@ -308,7 +308,9 @@ if [ ! -f "$BUILDS/.sdl2-2.28.5-link-v2" ]; then
     -DCMAKE_INSTALL_PREFIX="$PREFIX" \
     -DCMAKE_INSTALL_LIBDIR=lib \
     -DCMAKE_BUILD_TYPE=Release \
-    -DSDL_SHARED=ON \
+        -DHAVE_WCSLCPY:BOOL=OFF \
+    -DHAVE_WCSLCAT:BOOL=OFF \
+-DSDL_SHARED=ON \
     -DSDL_STATIC=OFF \
     -DSDL_TEST=OFF \
     -DSDL_TESTS=OFF \

@@ -50,6 +50,7 @@ fn backendName(backend: c.GoVideoDecoderBackend) []const u8 {
 fn createBackend(
     config: *const c.GoVideoDecoderSelectionConfig,
     backend: c.GoVideoDecoderBackend,
+    platform: c.GoVideoPlatform,
     error_buffer: *[256]u8,
 ) ?*c.GoVideoDecoder {
     @memset(error_buffer, 0);
@@ -62,6 +63,14 @@ fn createBackend(
         );
     }
     if (backend == c.GO_VIDEO_DECODER_BACKEND_CEDAR) {
+        if (platform == c.GO_VIDEO_PLATFORM_ALLWINNER_A133) {
+            return c.go_video_decoder_cedar_a133_create(
+                config.max_width,
+                config.max_height,
+                error_buffer,
+                error_buffer.len,
+            );
+        }
         return c.go_video_decoder_cedar_create(
             config.max_width,
             config.max_height,
@@ -118,7 +127,8 @@ pub export fn go_video_decoder_selection_create(
     var backend_error = [_]u8{0} ** 256;
 
     if (automatic) {
-        output.software = createBackend(settings, c.GO_VIDEO_DECODER_BACKEND_SOFTWARE, &backend_error);
+        output.software = createBackend(
+            settings, c.GO_VIDEO_DECODER_BACKEND_SOFTWARE, platform, &backend_error);
         if (output.software == null) {
             const detail = bufferString(&backend_error);
             std.debug.print("Software video decoder unavailable: {s}\n", .{detail});
@@ -133,7 +143,7 @@ pub export fn go_video_decoder_selection_create(
             output.software != null)
             output.software
         else
-            createBackend(settings, backend, &backend_error);
+            createBackend(settings, backend, platform, &backend_error);
         if (candidate) |decoder| {
             output.active = decoder;
             if (backend == c.GO_VIDEO_DECODER_BACKEND_SOFTWARE) output.software = decoder;

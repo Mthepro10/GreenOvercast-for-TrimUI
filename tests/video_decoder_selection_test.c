@@ -13,9 +13,11 @@ typedef struct {
 
 static FakeDecoder software;
 static FakeDecoder cedar;
+static FakeDecoder cedar_a133;
 static FakeDecoder mpp;
 static FakeDecoder v4l2_request;
 static int cedar_available = 1;
+static int cedar_a133_available = 1;
 static int mpp_available = 1;
 static int v4l2_request_available = 1;
 
@@ -74,6 +76,17 @@ static const GoVideoDecoderOps cedar_ops = {
     .destroy = fake_destroy,
 };
 
+static const GoVideoDecoderOps cedar_a133_ops = {
+    .name = "fake-cedar-a133",
+    .backend = GO_VIDEO_DECODER_BACKEND_CEDAR,
+    .submit_access_unit = fake_submit,
+    .receive_frame = fake_receive,
+    .release_frame = fake_release,
+    .reset = fake_reset,
+    .last_error = fake_error,
+    .destroy = fake_destroy,
+};
+
 static const GoVideoDecoderOps mpp_ops = {
     .name = "fake-mpp",
     .backend = GO_VIDEO_DECODER_BACKEND_MPP,
@@ -119,6 +132,18 @@ GoVideoDecoder* go_video_decoder_cedar_create(int max_width, int max_height, cha
     return initialize(&cedar, &cedar_ops);
 }
 
+GoVideoDecoder* go_video_decoder_cedar_a133_create(int max_width, int max_height, char* error,
+                                                   size_t error_capacity) {
+    (void)max_width;
+    (void)max_height;
+    if (!cedar_a133_available) {
+        if (error && error_capacity > 0)
+            snprintf(error, error_capacity, "fake Cedar A133 unavailable");
+        return NULL;
+    }
+    return initialize(&cedar_a133, &cedar_a133_ops);
+}
+
 GoVideoDecoder* go_video_decoder_mpp_create(int max_width, int max_height, char* error,
                                             size_t error_capacity) {
     (void)max_width;
@@ -144,11 +169,30 @@ GoVideoDecoder* go_video_decoder_v4l2_request_create(int max_width, int max_heig
 int main(void) {
     GoVideoDecoderSelection selection;
     char error[128];
+    const uint8_t allwinner_a133[] = "allwinner,a133\0arm,sun50iw10p1";
+    const uint8_t sun50iw10p1[] = "arm,sun50iw10p1";
+    GoVideoDecoderBackend candidates[4];
     GoVideoDecoderSelectionConfig config = {
         .max_width = 1280,
         .max_height = 720,
         .preference = GO_VIDEO_DECODER_PREFERENCE_MPP,
     };
+
+    assert(go_video_decoder_platform(allwinner_a133, sizeof(allwinner_a133) - 1, 1) ==
+           GO_VIDEO_PLATFORM_ALLWINNER_A133);
+    assert(go_video_decoder_platform(sun50iw10p1, sizeof(sun50iw10p1) - 1, 1) ==
+           GO_VIDEO_PLATFORM_ALLWINNER_A133);
+    assert(go_video_decoder_candidate_order(GO_VIDEO_DECODER_PREFERENCE_AUTO,
+                                            GO_VIDEO_PLATFORM_ALLWINNER_A133,
+                                            candidates, 4) == 3);
+    assert(candidates[0] == GO_VIDEO_DECODER_BACKEND_CEDAR);
+    assert(candidates[1] == GO_VIDEO_DECODER_BACKEND_V4L2_REQUEST);
+    assert(candidates[2] == GO_VIDEO_DECODER_BACKEND_SOFTWARE);
+
+    assert(go_video_decoder_cedar_a133_create(1280, 720, error, sizeof(error)) != NULL);
+    assert(cedar_a133.destroys == 0);
+    go_video_decoder_destroy(&cedar_a133.base);
+    assert(cedar_a133.destroys == 1);
 
     assert(go_video_decoder_selection_create(&config, &selection, error, sizeof(error)) == 0);
     assert(selection.active == &mpp.base);

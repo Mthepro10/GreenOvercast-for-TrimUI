@@ -19,7 +19,7 @@ reject() {
   fi
 }
 shared() {
-  "$ZIG" build-lib -target "${3:-aarch64-linux-gnu.2.38}" -dynamic \
+  "$ZIG" build-lib -target "${3:-aarch64-linux-gnu.2.33}" -dynamic \
     -fno-compiler-rt -fallow-shlib-undefined "$1" -femit-bin="$2"
 }
 fixture="$TEST_ROOT/project"
@@ -32,7 +32,7 @@ unsigned long long atomic_add(unsigned long long *value) {
     return __atomic_fetch_add(value, 1ULL, __ATOMIC_ACQ_REL);
 }
 C
-"$ZIG" cc -target aarch64-linux-gnu.2.38 -mcpu=baseline \
+"$ZIG" cc -target aarch64-linux-gnu.2.33 -mcpu=baseline \
   -O2 -fPIC -moutline-atomics -c "$TEST_ROOT/atomic.c" -o "$TEST_ROOT/outlined.o"
 shared "$TEST_ROOT/outlined.o" "$TEST_ROOT/outlined.so"
 reject '__aarch64_ldadd8_acq_rel' sh "$CHECK" "$TEST_ROOT/outlined.so"
@@ -46,7 +46,7 @@ for driver in cc c++; do
   sh "$CHECK" "$TEST_ROOT/inline.so"
   echo "PASS: $driver wrapper prevents caller flags from re-enabling outline atomics"
 done
-"$ZIG" build-obj -target aarch64-linux-gnu.2.38 -mcpu=baseline-outline_atomics \
+"$ZIG" build-obj -target aarch64-linux-gnu.2.33 -mcpu=baseline-outline_atomics \
   -O ReleaseSafe -fPIC -cflags -mno-outline-atomics -- "$TEST_ROOT/atomic.c" \
   -femit-bin="$TEST_ROOT/build-obj.o"
 shared "$TEST_ROOT/build-obj.o" "$TEST_ROOT/build-obj.so"
@@ -58,7 +58,7 @@ export fn atomic_add(value: *u64) u64 {
 }
 ZIG
 for policy in +outline_atomics -outline_atomics; do
-  "$ZIG" build-obj -target aarch64-linux-gnu.2.38 -mcpu="baseline$policy" \
+  "$ZIG" build-obj -target aarch64-linux-gnu.2.33 -mcpu="baseline$policy" \
     -O ReleaseSafe -fPIC "$TEST_ROOT/atomic.zig" -femit-bin="$TEST_ROOT/zig.o"
   shared "$TEST_ROOT/zig.o" "$TEST_ROOT/zig.so"
   case "$policy" in
@@ -84,9 +84,9 @@ cp "$TEST_ROOT/inline.so" "$TEST_ROOT/-inline.so"
 )
 reject '__aarch64_ldadd8_acq_rel' sh "$CHECK" "$TEST_ROOT/inline.so" "$TEST_ROOT/outlined.so"
 reject 'not a linked executable' sh "$CHECK" "$TEST_ROOT/outlined.o"
-"$ZIG" cc -target x86_64-linux-gnu.2.38 -O2 -fPIC \
+"$ZIG" cc -target x86_64-linux-gnu.2.33 -O2 -fPIC \
   -c "$TEST_ROOT/atomic.c" -o "$TEST_ROOT/foreign.o"
-shared "$TEST_ROOT/foreign.o" "$TEST_ROOT/foreign.so" x86_64-linux-gnu.2.38
+shared "$TEST_ROOT/foreign.o" "$TEST_ROOT/foreign.so" x86_64-linux-gnu.2.33
 reject 'not an AArch64 ELF' sh "$CHECK" "$TEST_ROOT/foreign.so"
 reject 'usage:' sh "$CHECK"
 reject 'missing.so' sh "$CHECK" "$TEST_ROOT/missing.so"

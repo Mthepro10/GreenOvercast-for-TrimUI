@@ -49,6 +49,9 @@ pub export fn go_video_decoder_platform(
         const token_length = std.mem.indexOfScalar(u8, remainder, 0) orelse remainder.len;
         const token = remainder[0..token_length];
         if (std.mem.startsWith(u8, token, "rockchip,")) return c.GO_VIDEO_PLATFORM_ROCKCHIP;
+        if (std.mem.eql(u8, token, "allwinner,a133") or
+            std.mem.indexOf(u8, token, "sun50iw10p1") != null)
+            return c.GO_VIDEO_PLATFORM_ALLWINNER_A133;
         if (std.mem.startsWith(u8, token, "allwinner,")) return c.GO_VIDEO_PLATFORM_ALLWINNER;
         offset += token_length;
         if (offset < bytes.len) offset += 1;
@@ -79,6 +82,13 @@ pub export fn go_video_decoder_candidate_order(
         count += 1;
     } else if (platform == c.GO_VIDEO_PLATFORM_ROCKCHIP) {
         candidates[count] = c.GO_VIDEO_DECODER_BACKEND_MPP;
+        count += 1;
+        candidates[count] = c.GO_VIDEO_DECODER_BACKEND_V4L2_REQUEST;
+        count += 1;
+        candidates[count] = c.GO_VIDEO_DECODER_BACKEND_SOFTWARE;
+        count += 1;
+    } else if (platform == c.GO_VIDEO_PLATFORM_ALLWINNER_A133) {
+        candidates[count] = c.GO_VIDEO_DECODER_BACKEND_CEDAR;
         count += 1;
         candidates[count] = c.GO_VIDEO_DECODER_BACKEND_V4L2_REQUEST;
         count += 1;

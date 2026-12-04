@@ -99,6 +99,16 @@ export GREENOVERCAST_MPP_LIBRARY="$GAMEDIR/libgreenovercast-mpp.so"
 export LD_LIBRARY_PATH="$GAMEDIR:${LD_LIBRARY_PATH:-}"
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 
+# CrossMix OS on TrimUI Smart Pro exposes the A133P compatible string.
+for compatible_file in /proc/device-tree/compatible /sys/firmware/devicetree/base/compatible; do
+  if [ -r "$compatible_file" ] &&
+    tr '\0' '\n' <"$compatible_file" | grep -Eq '^(allwinner,a133|.*sun50iw10p1.*)$'; then
+    export LD_LIBRARY_PATH="/usr/lib:$LD_LIBRARY_PATH"
+    echo "Detected Allwinner A133P ($CFW_NAME); using the CedarX H.264 backend when available."
+    break
+  fi
+done
+
 if [ -e /dev/vpu_service ] && { [ ! -r /dev/vpu_service ] || [ ! -w /dev/vpu_service ]; }; then
   $ESUDO chgrp video /dev/vpu_service && $ESUDO chmod 660 /dev/vpu_service
 fi
