@@ -55,6 +55,16 @@ pub fn buildSignInUrl(
     session_id: []const u8,
     peer_name: []const u8,
 ) ![]u8 {
+    return buildSignInUrlWithVersion(allocator, signaling_url, session_id, peer_name, "2");
+}
+
+pub fn buildSignInUrlWithVersion(
+    allocator: std.mem.Allocator,
+    signaling_url: []const u8,
+    session_id: []const u8,
+    peer_name: []const u8,
+    signaling_version: []const u8,
+) ![]u8 {
     const trimmed = std.mem.trim(u8, signaling_url, " \t\r\n");
     if (trimmed.len == 0 or session_id.len == 0 or peer_name.len == 0) return error.InvalidUrl;
 
@@ -82,7 +92,9 @@ pub fn buildSignInUrl(
     const writer = result.writer();
     try writer.print("{s}{s}/sign_in?peer_id=", .{ scheme, base });
     try writeQueryValue(writer, peer_name);
-    try writer.writeAll("&version=2&peer_role=1&pairing_id=");
+    try writer.writeAll("&version=");
+    try writeQueryValue(writer, signaling_version);
+    try writer.writeAll("&peer_role=1&pairing_id=");
     try writeQueryValue(writer, session_id);
 
     const url = try result.toOwnedSlice();
@@ -194,7 +206,7 @@ pub fn encodePeerInfo(
             .connected = true,
             .id = peer_id,
             .name = peer_name,
-            .peerRole = 0,
+            .peerRole = 1,
             .resolution = resolution,
             .version = 2,
         },
@@ -368,6 +380,21 @@ test "normalizes the sign-in URL and escapes identifiers" {
     try std.testing.expectError(
         error.InvalidUrl,
         buildSignInUrl(std.testing.allocator, "https://user@example.test/nvst", "session", "peer"),
+    );
+}
+
+test "sign-in URL supports signaling version override" {
+    const url = try buildSignInUrlWithVersion(
+        std.testing.allocator,
+        "https://example.test/nvst",
+        "session-one",
+        "peer-one",
+        "3.0",
+    );
+    defer std.testing.allocator.free(url);
+    try std.testing.expectEqualStrings(
+        "wss://example.test/nvst/sign_in?peer_id=peer-one&version=3.0&peer_role=1&pairing_id=session-one",
+        url,
     );
 }
 

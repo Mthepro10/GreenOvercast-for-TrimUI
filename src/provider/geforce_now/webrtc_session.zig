@@ -187,6 +187,7 @@ pub const Session = struct {
             "peer-{x:0>16}",
             .{std.mem.readInt(u64, &random, .little)},
         );
+        debug("[GFN-WEBRTC] Opening signaling connection\n", .{});
         self.signaling = try signaling_client.Client.connect(
             self.allocator,
             self.cloud.signaling_url.?,
@@ -195,6 +196,7 @@ pub const Session = struct {
             self.width,
             self.height,
         );
+        debug("[GFN-WEBRTC] Signaling ready; waiting for SDP offer\n", .{});
 
         var early_candidates: EarlyIceCandidates = .{};
         defer early_candidates.deinit();
@@ -378,21 +380,49 @@ pub const Session = struct {
     }
 
     fn waitForOffer(self: *Session, early_candidates: *EarlyIceCandidates) ![]u8 {
-        const deadline = c.SDL_GetTicks() +% 30_000;
+        const started = c.SDL_GetTicks();
+        const deadline = started +% 30_000;
+        var received_messages: usize = 0;
+        var ice_messages: usize = 0;
+        var other_messages: usize = 0;
+
+        debug("[GFN-WEBRTC] Waiting for SDP offer (30000 ms)\n", .{});
+
         while (!deadlineReached(c.SDL_GetTicks(), deadline)) {
             if (try self.signaling.?.poll()) |message_value| {
+                received_messages += 1;
                 var message = message_value;
                 defer message.deinit();
                 if (message.peer_removed) return error.RemotePeerRemoved;
                 switch (message.payload) {
-                    .offer => |offer| return self.allocator.dupe(u8, offer),
-                    .ice => try early_candidates.append(&message),
-                    .bye => return error.SignalingClosed,
-                    else => {},
+                    .offer => |offer| {
+                        debug("[GFN-WEBRTC] SDP offer received: {d} bytes after {d} ms\n", .{
+                            offer.len,
+                            c.SDL_GetTicks() -% started,
+                        });
+                        return self.allocator.dupe(u8, offer);
+                    },
+                    .ice => {
+                        ice_messages += 1;
+                        try early_candidates.append(&message);
+                    },
+                    .bye => {
+                        debug("[GFN-WEBRTC] Signaling BYE received\n", .{});
+                        return error.SignalingClosed;
+                    },
+                    else => {
+                        other_messages += 1;
+                    },
                 }
             }
             if (c.go_handheld_ui_wait(self.ui, 16) != 0) return error.Cancelled;
         }
+        debug("[GFN-WEBRTC] OfferTimeout after {d} ms: received={d}, ICE={d}, other={d}\n", .{
+            c.SDL_GetTicks() -% started,
+            received_messages,
+            ice_messages,
+            other_messages,
+        });
         return error.OfferTimeout;
     }
 

@@ -29,8 +29,33 @@ pub const Client = struct {
         width: u16,
         height: u16,
     ) !*Client {
-        const url = try protocol.buildSignInUrl(allocator, signaling_url, session_id, peer_name);
+        const version_override = std.process.getEnvVarOwned(
+            allocator,
+            "GREENOVERCAST_GFN_SIGNALING_VERSION",
+        ) catch |err| switch (err) {
+            error.EnvironmentVariableNotFound => null,
+            else => return err,
+        };
+        defer {
+            if (version_override) |value| allocator.free(value);
+        }
+
+        const signaling_version = if (version_override) |value| blk: {
+            const trimmed = std.mem.trim(u8, value, " \t\r\n");
+            break :blk if (trimmed.len == 0) "2" else trimmed;
+        } else "2";
+
+        const url = try protocol.buildSignInUrlWithVersion(
+            allocator,
+            signaling_url,
+            session_id,
+            peer_name,
+            signaling_version,
+        );
         defer allocator.free(url);
+        if (std.mem.indexOf(u8, url, "&pairing_id=")) |cut| {
+            std.debug.print("[GFN-WS] URL: {s}&pairing_id=[X]\n", .{url[0..cut]});
+        }
         const subprotocol = try protocol.buildSubprotocol(allocator, session_id);
         defer allocator.free(subprotocol);
         const url_z = try allocator.dupeZ(u8, url);
@@ -51,6 +76,7 @@ pub const Client = struct {
             if (message.len > 0) std.debug.print("GeForce NOW signaling: {s}\n", .{message});
             return error.SignalingConnectionFailed;
         };
+        std.debug.print("[GFN-WS] WebSocket connected successfully\n", .{});
         errdefer c.go_websocket_close(socket);
 
         const client = try allocator.create(Client);
@@ -64,6 +90,7 @@ pub const Client = struct {
         };
         errdefer allocator.free(client.peer_name);
         try client.sendPeerInfo(width, height);
+        std.debug.print("[GFN-WS] peer_info sent ({d}x{d})\n", .{ width, height });
         return client;
     }
 
@@ -111,7 +138,16 @@ pub const Client = struct {
             }
             self.receiving_fragmented_text = false;
 
-            var message = try protocol.decode(self.allocator, self.receive_buffer.items);
+            if (self.receive_buffer.items.len != 8) {
+                std.debug.print("[GFN-WS] RX content: {s}\n", .{self.receive_buffer.items[0..@min(self.receive_buffer.items.len, 700)]});
+            }
+            std.debug.print("[GFN-WS] Received text message: {d} bytes\n", .{
+                self.receive_buffer.items.len,
+            });
+            var message = protocol.decode(self.allocator, self.receive_buffer.items) catch |err| {
+                std.debug.print("[GFN-WS] Message decode failed: {s}\n", .{@errorName(err)});
+                return err;
+            };
             errdefer message.deinit();
             if (message.peer_info) |peer| {
                 if (peer.name) |name| {
@@ -183,6 +219,7 @@ pub const Client = struct {
             height,
         );
         defer self.allocator.free(message);
+        std.debug.print("[GFN-WS] OUT peer_info: {s}\n", .{message});
         try self.sendText(message);
     }
 
